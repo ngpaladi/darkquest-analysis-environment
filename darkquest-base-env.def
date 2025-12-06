@@ -1,0 +1,74 @@
+Bootstrap: docker
+From: almalinux:9
+
+%files
+    /cvmfs/seaquest.opensciencegrid.org/seaquest/software/e1039/resource /opt/e1039/resource
+    ./this-e1039.sh /opt/e1039/this-e1039.sh
+    # ./core /opt/e1039/core
+    # ./share /opt/e1039/share
+
+%post
+    #!/bin/bash
+    cp /opt/e1039/this-e1039.sh /opt/e1039/this-e1039.sh.bak
+    dnf -y update && dnf clean all
+    dnf install -y epel-release
+    dnf config-manager --set-enabled crb
+    dnf -y update
+    dnf install -y -q cmake gcc gcc-c++ git make python3 python3-pip boost-devel \
+                    xerces-c-devel wget patch rsync libtool git-all \
+                    gcc-gfortran python3-devel doxygen mariadb mariadb-connector-c-devel \
+                    sqlite-devel ncurses-devel libuuid-devel gtest-devel bzip2 bzip2-devel \
+                    freetype-devel pcre-devel xz-devel lz4-devel libX11-devel libXpm-devel \
+                    libXft-devel libXext-devel fftw-devel gsl-devel libxml2-devel \
+                    libXmu-devel mesa-libGL-devel mesa-libGLU-devel gl2ps-devel qt5-devel \
+                    python3-mysqlclient ImageMagick-c++-devel tar expat-devel
+
+    mkdir -p /opt/e1039 /opt/src
+    cd /opt/src
+
+    git clone https://github.com/E1039-Collaboration/e1039-share.git 
+    cd e1039-share/script
+
+    export DIR_SCRIPT=$(pwd)
+    export DIR_INST=/opt/e1039/share
+    export DIR_TOP=$(dirname $DIR_SCRIPT)
+    export DIR_BUILD=$DIR_TOP/build
+    mkdir -p $DIR_INST
+    cp -u $DIR_SCRIPT/this-share-org.sh $DIR_INST/this-share.sh
+    sed -i 's/tar xzf/tar --no-same-owner -xzf/g' $DIR_SCRIPT/sub/22_hepmc.sh
+    sed -i "s|$(dirname $(readlink -f \$BASH_SOURCE))|$DIR_INST|g" $DIR_INST/this-share.sh
+    cp /opt/e1039/this-e1039.sh.bak /opt/e1039/this-e1039.sh
+    source /opt/e1039/this-e1039.sh
+    ./install-all.sh
+
+    FN_THISROOT=$E1039_SHARE/root/bin/thisroot.sh
+    test -e $FN_THISROOT && sed -i 's/SHELLNAME=$(getTrueShellExeName)/SHELLNAME="bash"/g' $FN_THISROOT && sed -i '207,209 s/^/#/' $FN_THISROOT
+
+    cd /opt/src
+
+    git clone https://github.com/DarkQuest-FNAL/e1039-core.git
+    cd e1039-core
+    sed -i -e 's|/cvmfs/seaquest.opensciencegrid.org/seaquest/software/e1039|/opt/e1039|g' script/setup-install.sh
+
+    export DIR_INST=/opt/e1039/core
+
+    ./script/setup-install.sh $DIR_INST
+    sed -i "s|$(dirname $(readlink -f \$BASH_SOURCE))|$DIR_INST|g" $DIR_INST/this-core.sh
+
+    cp /opt/e1039/this-e1039.sh.bak /opt/e1039/this-e1039.sh
+    source /opt/e1039/this-e1039.sh
+    ./build.sh
+
+    cd /
+
+    rm -rf /opt/src
+
+
+%environment
+    source /opt/e1039/this-e1039.sh
+
+%runscript
+    $@
+
+
+
