@@ -117,8 +117,8 @@ def parse_args():
         p = argparse.ArgumentParser(
                 description="Combine environment/install/run scripts into an Apptainer .def file."
         )
-        p.add_argument("-e", "--environment", default=f"{script_dir}/default-env.sh", help="path to environment setup script")
-        p.add_argument("-i", "--install", default=f"{script_dir}/default-install.sh", help="path to install script")
+        p.add_argument("-e", "--environment", default=f"{script_dir}/default-env.sh", help="path to environment setup script to append to the default")
+        p.add_argument("-i", "--install", default=f"{script_dir}/default-install.sh", help="path to build and install script")
         p.add_argument("-r", "--run", default=f"{script_dir}/default-run.sh", help="path to run script")
         p.add_argument(
                 "-o",
