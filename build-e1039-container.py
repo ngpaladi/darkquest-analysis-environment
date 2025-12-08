@@ -163,6 +163,11 @@ def main():
         print(f"Wrote {out_path}")
         if args.build:
                 try:
+                        if out_path.with_suffix(".sif").exists() and not args.force:
+                                print(f"Error: output image '{out_path.with_suffix('.sif')}' exists; use --force to overwrite.", file=sys.stderr)
+                                sys.exit(5)
+                        if out_path.with_suffix(".sif").exists() and args.force:
+                                os.remove(out_path.with_suffix(".sif"))
                         subprocess.run(["apptainer", "build", "--force", out_path.with_suffix(".sif"), out_path], check=True)
                         print(f"Built {out_path.with_suffix('.sif')}")
                 except FileNotFoundError:
