@@ -4,15 +4,16 @@ import argparse
 import sys
 from pathlib import Path
 import subprocess
+import os
 
 """
-build.py
+build-e1039-container
 
 Read an environment setup script, an install script, and a run script, then write them
 into a single .def file with appropriate section headers.
 
 Usage:
-    python build.py setup.sh install.sh run.sh -o container.def
+    ./build-e1039-container setup.sh install.sh run.sh -o container.def
 """
 
 
@@ -101,7 +102,8 @@ def write_def(output: Path, env_path: Path, install_path: Path, run_path: Path, 
 
 
         parts.append(f"{SECTION_HEADERS['run']}\n")
-        parts.append("\t./run $@\n")
+
+        parts.append("\t/analysis/run $@\n")
 
         try:
                 output.write_text("".join(parts), encoding="utf-8")
@@ -121,14 +123,20 @@ def parse_args():
         p.add_argument(
                 "-o",
                 "--output",
-                default="combined.def",
-                help="output .def file (default: combined.def)",
+                default=os.path.basename(os.getcwd()) + ".def",
+                help="output .def file (default: dirname.def)",
         )
         p.add_argument(
                 "-f",
                 "--force",
                 action="store_true",
                 help="overwrite output file if it exists",
+        )
+        p.add_argument(
+                "-b",
+                "--build",
+                action="store_true",
+                help="build apptainer image after creating the .def file",
         )
         return p.parse_args()
 
@@ -153,6 +161,16 @@ def main():
 
         write_def(out_path, env_path, install_path, run_path, args.force)
         print(f"Wrote {out_path}")
+        if args.build:
+                try:
+                        subprocess.run(["apptainer", "build", "--force", out_path.with_suffix(".sif"), out_path], check=True)
+                        print(f"Built {out_path.with_suffix('.sif')}")
+                except FileNotFoundError:
+                        print("Error: 'apptainer' not found in PATH; cannot build image.", file=sys.stderr)
+                        sys.exit(6)
+                except subprocess.CalledProcessError as e:
+                        print(f"Error building image: {e}", file=sys.stderr)
+                        sys.exit(7)
 
 
 if __name__ == "__main__":
