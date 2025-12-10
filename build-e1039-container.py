@@ -32,7 +32,7 @@ def read_text(path: Path) -> str:
                 sys.exit(2)
 
 
-def write_def(output: Path, env_path: Path, install_path: Path, run_path: Path, overwrite: bool):
+def write_def(output: Path, env_path: Path, install_path: Path, run_path: Path, overwrite: bool, files = None):
         if output.exists() and not overwrite:
                 print(f"Error: output file '{output}' exists; use --force to overwrite.", file=sys.stderr)
                 sys.exit(3)
@@ -82,9 +82,17 @@ def write_def(output: Path, env_path: Path, install_path: Path, run_path: Path, 
         parts.append(f"# Auto-generated .def file\n")
 
         parts.append("%files\n")
-        parts.append("\t./* /analysis/\n\n")
         parts.append(f"\t{run_path} /analysis/run\n")
 
+        if files is not None:
+                for file in files:
+                        file_path = Path(file).resolve()
+                        if not file_path.exists():
+                                print(f"Warning: file '{file_path}' does not exist; skipping.", file=sys.stderr)
+                                continue
+                        parts.append(f"\t{file_path} /analysis/\n")
+        else:
+                parts.append(f"\t./* /analysis/\n")
         default_env_txt = read_text(Path(f"{script_dir}/default-env.sh"))
         env_txt = read_text(env_path)
         install_txt = read_text(install_path)
@@ -117,27 +125,28 @@ def parse_args():
         p = argparse.ArgumentParser(
                 description="Combine environment/install/run scripts into an Apptainer .def file."
         )
-        p.add_argument("-e", "--environment", default=f"{script_dir}/default-env.sh", help="path to environment setup script to append to the default")
-        p.add_argument("-i", "--install", default=f"{script_dir}/default-install.sh", help="path to build and install script")
-        p.add_argument("-r", "--run", default=f"{script_dir}/default-run.sh", help="path to run script")
+        p.add_argument("-e", "--environment", default=f"{script_dir}/default-env.sh", help="Path to environment setup script to append to the default")
+        p.add_argument("-i", "--install", default=f"{script_dir}/default-install.sh", help="Path to build and install script")
+        p.add_argument("-r", "--run", default=f"{script_dir}/default-run.sh", help="Path to run script")
         p.add_argument(
                 "-o",
                 "--output",
                 default=os.path.basename(os.getcwd()) + ".def",
-                help="output .def file (default: dirname.def)",
+                help="Output .def file (default: dirname.def)",
         )
         p.add_argument(
                 "-f",
                 "--force",
                 action="store_true",
-                help="overwrite output file if it exists",
+                help="Overwrite output file if it exists",
         )
         p.add_argument(
                 "-b",
                 "--build",
                 action="store_true",
-                help="build apptainer image after creating the .def file",
+                help="Build apptainer image after creating the .def file",
         )
+        p.add_argument("files",nargs="*",help="List of all files to be copied into the container. If no argument is given, all files in the current directory will be copied.")
         return p.parse_args()
 
 
@@ -159,7 +168,7 @@ def main():
 
         
 
-        write_def(out_path, env_path, install_path, run_path, args.force)
+        write_def(out_path, env_path, install_path, run_path, args.force, args.files)
         print(f"Wrote {out_path}")
         if args.build:
                 try:
